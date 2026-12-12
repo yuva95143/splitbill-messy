@@ -16,6 +16,9 @@ python -m app.demo                  # prints the dinner settlement (on Windows s
 pytest                              # all tests (pythonpath is "." so `import app` works)
 pytest tests/test_expenses.py::test_stores_an_expense   # single test
 ruff check .                        # config in pyproject: line-length 120, rule F only
+pytest --cov=app --cov-report=term-missing   # needs pytest-cov (not in requirements.txt)
+
+`plans/` holds the step-by-step fix plan and status.
 ```
 
 Tests use `TestClient(create_app())` and point `SPLITBILL_DB` at a `tmp_path` file via `monkeypatch.setenv`. There is no module-level app object; use `app.main.create_app()`.
@@ -23,7 +26,7 @@ Tests use `TestClient(create_app())` and point `SPLITBILL_DB` at a `tmp_path` fi
 ## Architecture
 
 - `app/main.py` — `create_app()` mounts `routes_groups` and `routes_expenses` routers.
-- `app/routes_*.py` — handlers wrapped in `@swallow` (`app/exceptions.py`), which maps `LookupError` → 404, `ValueError` → 400, anything else → 500. Validation lives in route helpers like `_check_expense`. Expense routes also serve `/settlement` and `/summary`.
+- `app/routes_*.py` — handlers wrapped in `@swallow` (`app/exceptions.py`), which maps `LookupError` → 404, `ValueError` → 400, anything else → 500. Validation lives in route helpers (`_check_expense`, `_require_group`) built on `app/validation.py` (`clean_name`, `clean_people`). Expense routes also serve `/settlement` and `/summary`.
 - `app/db.py` — raw sqlite3 with parameterized queries; each operation uses the `connection()` context manager (commit, then close). The DB path comes from `config.database_path()` (`SPLITBILL_DB`). Tables: groups, members, expenses, expense_shares, each with a `position` column preserving participant order (order matters for leftover-rupee allocation).
 - `app/settlement_engine.py` — integer-paise math: `split_shares` divides in whole rupees with leftover ₹1 going to earlier names; `settle` greedily matches debtors to creditors and returns amounts as `"NN.00"` strings.
 - `app/currency_utils.py` — `parse_amount` validates amounts (positive, finite, ≤2 decimals) and raises `ValueError`.

@@ -7,36 +7,27 @@ from app.exceptions import swallow
 from app.models import expense_payload
 from app.notifications import format_summary
 from app.settlement_engine import settle
+from app.validation import clean_name, clean_people
 
 router = APIRouter()
 
 
+def _clean_description(value):
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ValueError("description")
+    return value.strip()
+
+
 def _check_expense(payload, members):
-    if not isinstance(payload, dict):
-        raise ValueError("body")
-    payer = payload.get("payer")
-    if not isinstance(payer, str) or not payer.strip():
-        raise ValueError("payer")
-    payer = payer.strip()
+    payer = clean_name(payload.get("payer"), "payer")
     if payer not in members:
         raise ValueError("payer")
     amount = parse_amount(payload.get("amount"))
-    description = payload.get("description") or ""
-    if not isinstance(description, str):
-        raise ValueError("description")
     chosen = payload.get("participants")
-    if chosen is None:
-        chosen = list(members)
-    if not isinstance(chosen, list) or len(chosen) == 0:
-        raise ValueError("participants")
-    cleaned = []
-    for person in chosen:
-        if not isinstance(person, str) or person.strip() not in members:
-            raise ValueError("participant")
-        if person.strip() in cleaned:
-            raise ValueError("duplicate")
-        cleaned.append(person.strip())
-    return payer, f"{amount:.2f}", description.strip(), cleaned
+    participants = list(members) if chosen is None else clean_people(chosen, "participants", members)
+    return payer, f"{amount:.2f}", _clean_description(payload.get("description")), participants
 
 
 @router.post("/groups/{group_id}/expenses")
