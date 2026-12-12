@@ -1,4 +1,4 @@
-# Step 3: SQL safety and config cleanup (todo)
+# Step 3: SQL safety and config cleanup (done)
 
 1. `app/db.py`: replace every f-string query with `?` parameters. Today `O'Brien` breaks the INSERT (500), which violates SPEC ("names are stored as given").
 2. Reuse one connection per operation and close it (currently a new one is leaked per call).
