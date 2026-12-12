@@ -1,44 +1,34 @@
-from app.ledger import net_balances
-from app.models import transfer_payload
+"""Turn net balances into the transfers that settle a group."""
+
+from collections import Counter
+
+from app.ledger import format_paise, net_balances
 
 
-def _money(paise: int) -> str:
-    whole, cents = divmod(paise, 100)
-    return f"{whole}.{cents:02d}"
+def _in_group_order(balances: Counter[str], group: list[str], owed: bool) -> list[list]:
+    """[name, paise] for everyone who is owed money (or owes it), in the group's order."""
+    sign = 1 if owed else -1
+    return [[name, sign * balances[name]] for name in group if sign * balances[name] > 0]
 
 
-def _by_outstanding(balances: dict[str, int], group: list[str], positive: bool) -> list[tuple[int, str]]:
-    rank = {name: index for index, name in enumerate(group)}
-    rows = []
-    for name, amount in balances.items():
-        if positive and amount > 0:
-            rows.append((amount, name))
-        if not positive and amount < 0:
-            rows.append((-amount, name))
-    rows.sort(key=lambda item: (-item[0], -rank.get(item[1], 0)))
-    return rows
-
-
-def settle(expenses: list[dict], participants: list[str]) -> list[dict[str, str]]:
-    balances = net_balances(expenses)
-    debtors = _by_outstanding(balances, participants, positive=False)
-    creditors = _by_outstanding(balances, participants, positive=True)
-    owed = [amount for amount, _name in debtors]
-    due = [amount for amount, _name in creditors]
-    transfers: list[dict[str, str]] = []
-    debtor_index = 0
-    creditor_index = 0
-    while debtor_index < len(debtors) and creditor_index < len(creditors):
-        paid = min(owed[debtor_index], due[creditor_index])
-        if paid == 0:
-            break
+def settle(expenses: list[dict], group: list[str]) -> list[dict[str, str]]:
+    """Walk debtors and creditors in group order; each transfer is the smaller remaining amount."""
+    balances = net_balances(expenses, group)
+    debtors = _in_group_order(balances, group, owed=False)
+    creditors = _in_group_order(balances, group, owed=True)
+    transfers = []
+    debtor = creditor = 0
+    while debtor < len(debtors) and creditor < len(creditors):
+        paid = min(debtors[debtor][1], creditors[creditor][1])
         transfers.append(
-            transfer_payload(debtors[debtor_index][1], creditors[creditor_index][1], _money(paid))
+            {
+                "from": debtors[debtor][0],
+                "to": creditors[creditor][0],
+                "amount": format_paise(paid),
+            }
         )
-        owed[debtor_index] -= paid
-        due[creditor_index] -= paid
-        if owed[debtor_index] == 0:
-            debtor_index += 1
-        if due[creditor_index] == 0:
-            creditor_index += 1
+        debtors[debtor][1] -= paid
+        creditors[creditor][1] -= paid
+        debtor += debtors[debtor][1] == 0
+        creditor += creditors[creditor][1] == 0
     return transfers
