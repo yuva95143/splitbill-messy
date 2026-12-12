@@ -4,3 +4,10 @@ __pycache__/
 .ruff_cache/
 .coverage
 *.db
+.coverage.*
+htmlcov/
+*.db-journal
+*.db-wal
+*.db-shm
+.env
+.claude/settings.local.json
