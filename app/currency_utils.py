@@ -6,7 +6,7 @@ MAX_AMOUNT = Decimal(10) ** 9
 
 
 def parse_amount(value):
-    """Return a positive Decimal of at most MAX_AMOUNT with at most 2 decimals, or raise InvalidInput."""
+    """Return a positive Decimal (at most MAX_AMOUNT, 2 decimals) or raise InvalidInput."""
     if isinstance(value, bool) or not isinstance(value, (str, int, float)):
         raise InvalidInput("amount")
     try:

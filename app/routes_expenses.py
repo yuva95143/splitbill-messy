@@ -26,7 +26,10 @@ def _check_expense(payload, members):
         raise InvalidInput("payer")
     amount = parse_amount(payload.get("amount"))
     chosen = payload.get("participants")
-    participants = list(members) if chosen is None else clean_people(chosen, "participants", members)
+    if chosen is None:
+        participants = list(members)
+    else:
+        participants = clean_people(chosen, "participants", members)
     return payer, f"{amount:.2f}", _clean_description(payload.get("description")), participants
 
 

@@ -28,7 +28,10 @@ def test_missing_group_is_404(client):
     assert add_expense(client, 999).status_code == 404
 
 
-@pytest.mark.parametrize("amount", ["abc", "", "-5.00", "0.00", "nan", "inf", "1.234", None, True, ["1"]])
+BAD_AMOUNTS = ["abc", "", "-5.00", "0.00", "nan", "inf", "1.234", None, True, ["1"]]
+
+
+@pytest.mark.parametrize("amount", BAD_AMOUNTS)
 def test_bad_amount_is_refused(client, group_id, amount):
     assert add_expense(client, group_id, amount=amount).status_code in (400, 422)
 
@@ -52,3 +55,13 @@ def test_omitted_participants_default_to_whole_group(client, group_id):
     assert response.json()["participants"] == ["Asha", "Dev", "Rhea"]
     transfers = client.get(f"/groups/{group_id}/settlement").json()["transfers"]
     assert {t["from"]: t["amount"] for t in transfers} == {"Dev": "30.00", "Rhea": "30.00"}
+
+
+def test_expense_without_description_is_stored_with_blank_description(client, group_id):
+    response = client.post(f"/groups/{group_id}/expenses", json={"payer": "Asha", "amount": "9.00"})
+    assert response.status_code == 201
+    assert response.json()["description"] == ""
+
+
+def test_summary_of_missing_group_is_404(client):
+    assert client.get("/groups/999/summary").status_code == 404

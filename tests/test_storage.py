@@ -12,7 +12,8 @@ def client(tmp_path, monkeypatch):
 
 
 def test_apostrophe_names_are_stored_as_given(client):
-    created = client.post("/groups", json={"name": "Pat's trip", "participants": ["O'Brien", "Asha"]})
+    body = {"name": "Pat's trip", "participants": ["O'Brien", "Asha"]}
+    created = client.post("/groups", json=body)
     assert created.status_code == 201
     group = client.get(f"/groups/{created.json()['id']}").json()
     assert group["name"] == "Pat's trip"
@@ -20,7 +21,8 @@ def test_apostrophe_names_are_stored_as_given(client):
 
 
 def test_apostrophe_payer_settles(client):
-    group_id = client.post("/groups", json={"name": "T", "participants": ["O'Brien", "Asha"]}).json()["id"]
+    body = {"name": "T", "participants": ["O'Brien", "Asha"]}
+    group_id = client.post("/groups", json=body).json()["id"]
     body = {"payer": "O'Brien", "amount": "10.00", "description": "tea's"}
     assert client.post(f"/groups/{group_id}/expenses", json=body).status_code == 201
     transfers = client.get(f"/groups/{group_id}/settlement").json()["transfers"]
@@ -28,10 +30,12 @@ def test_apostrophe_payer_settles(client):
 
 
 def test_summary_uses_currency_label(client, monkeypatch):
-    group_id = client.post("/groups", json={"name": "T", "participants": ["Dev", "Asha"]}).json()["id"]
+    body = {"name": "T", "participants": ["Dev", "Asha"]}
+    group_id = client.post("/groups", json=body).json()["id"]
     body = {"payer": "Asha", "amount": "10.00", "description": "x"}
     client.post(f"/groups/{group_id}/expenses", json=body)
-    assert client.get(f"/groups/{group_id}/summary").json()["summary"] == "T | Dev pays Asha Rs 5.00"
+    summary = client.get(f"/groups/{group_id}/summary").json()["summary"]
+    assert summary == "T | Dev pays Asha Rs 5.00"
     monkeypatch.setenv("SPLITBILL_CURRENCY", "INR")
     assert "INR 5.00" in client.get(f"/groups/{group_id}/summary").json()["summary"]
 

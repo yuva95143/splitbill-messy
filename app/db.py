@@ -16,6 +16,9 @@ SCHEMA = (
     "CREATE TABLE IF NOT EXISTS expense_shares (expense_id INTEGER, name TEXT, position INTEGER)",
 )
 
+MEMBERS_QUERY = "SELECT name FROM members WHERE group_id = ? ORDER BY position"
+SHARES_QUERY = "SELECT name FROM expense_shares WHERE expense_id = ? ORDER BY position"
+
 
 def get_conn():
     conn = sqlite3.connect(database_path())
@@ -55,7 +58,7 @@ def get_group(group_id):
         row = conn.execute("SELECT id, name FROM groups WHERE id = ?", (group_id,)).fetchone()
         if row is None:
             return None
-        members = _names(conn, "SELECT name FROM members WHERE group_id = ? ORDER BY position", group_id)
+        members = _names(conn, MEMBERS_QUERY, group_id)
     return {"id": row["id"], "name": row["name"], "participants": members}
 
 
@@ -84,9 +87,7 @@ def list_expenses(group_id):
                 "payer": row["payer"],
                 "amount": row["amount"],
                 "description": row["description"],
-                "participants": _names(
-                    conn, "SELECT name FROM expense_shares WHERE expense_id = ? ORDER BY position", row["id"]
-                ),
+                "participants": _names(conn, SHARES_QUERY, row["id"]),
             }
             for row in rows
         ]

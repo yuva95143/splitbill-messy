@@ -19,7 +19,7 @@ def _error(status_code, detail):
 
 
 def swallow(fn):
-    """Map our own errors to HTTP codes: NotFound -> 404, InvalidInput -> 400. Anything else is a logged 500."""
+    """Map NotFound -> 404 and InvalidInput -> 400; anything else is a logged 500."""
 
     @wraps(fn)
     def inner(*args, **kwargs):
