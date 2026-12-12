@@ -27,3 +27,15 @@ def test_omitted_participants_split_across_group_in_order():
     members = ["Dev", "Rhea", "Asha"]
     transfers = settle([expense("Asha", "100.00", [])], members)
     assert {t["from"]: t["amount"] for t in transfers} == {"Dev": "34.00", "Rhea": "33.00"}
+
+
+def test_fractional_total_is_split_in_paise():
+    assert split_shares(10050, 3) == [3350, 3350, 3350]
+    assert split_shares(10001, 3) == [3334, 3334, 3333]
+    assert sum(split_shares(10001, 3)) == 10001
+
+
+def test_fractional_total_settles_exactly():
+    members = ["Dev", "Rhea", "Asha"]
+    transfers = settle([expense("Asha", "100.01", members)], members)
+    assert {t["from"]: t["amount"] for t in transfers} == {"Dev": "33.34", "Rhea": "33.34"}

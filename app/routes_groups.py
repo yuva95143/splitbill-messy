@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from app.db import get_group, insert_group
-from app.exceptions import swallow
+from app.exceptions import NotFound, swallow
 from app.models import group_payload
 from app.validation import clean_name, clean_people
 
@@ -27,5 +27,5 @@ def post_group(payload: dict):
 def read_group(group_id: int):
     group = get_group(group_id)
     if group is None:
-        raise LookupError("missing")
+        raise NotFound("missing")
     return JSONResponse(content=group)

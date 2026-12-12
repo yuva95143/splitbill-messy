@@ -1,24 +1,22 @@
-import math
+from decimal import Decimal, InvalidOperation
+
+from app.exceptions import InvalidInput
+
+MAX_AMOUNT = Decimal(10) ** 9
 
 
 def parse_amount(value):
-    """Return a positive, finite float with at most 2 decimals, or raise ValueError."""
+    """Return a positive Decimal of at most MAX_AMOUNT with at most 2 decimals, or raise InvalidInput."""
     if isinstance(value, bool) or not isinstance(value, (str, int, float)):
-        raise ValueError("amount")
+        raise InvalidInput("amount")
     try:
-        number = to_float(value)
-    except ValueError:
-        raise ValueError("amount") from None
+        number = Decimal(str(value).strip())
+    except InvalidOperation:
+        raise InvalidInput("amount") from None
     if not _is_valid_amount(number):
-        raise ValueError("amount")
+        raise InvalidInput("amount")
     return number
 
 
 def _is_valid_amount(number):
-    return math.isfinite(number) and number > 0 and round(number, 2) == number
-
-
-def to_float(value):
-    if isinstance(value, str):
-        value = value.strip().replace("Rs", "").replace("₹", "")
-    return float(value)
+    return number.is_finite() and 0 < number <= MAX_AMOUNT and number.as_tuple().exponent >= -2

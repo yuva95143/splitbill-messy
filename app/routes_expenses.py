@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse
 
 from app.currency_utils import parse_amount
 from app.db import get_group, insert_expense, list_expenses
-from app.exceptions import swallow
+from app.exceptions import InvalidInput, NotFound, swallow
 from app.models import expense_payload
 from app.notifications import format_summary
 from app.settlement_engine import settle
@@ -16,14 +16,14 @@ def _clean_description(value):
     if value is None:
         return ""
     if not isinstance(value, str):
-        raise ValueError("description")
+        raise InvalidInput("description")
     return value.strip()
 
 
 def _check_expense(payload, members):
     payer = clean_name(payload.get("payer"), "payer")
     if payer not in members:
-        raise ValueError("payer")
+        raise InvalidInput("payer")
     amount = parse_amount(payload.get("amount"))
     chosen = payload.get("participants")
     participants = list(members) if chosen is None else clean_people(chosen, "participants", members)
@@ -35,7 +35,7 @@ def _check_expense(payload, members):
 def post_expense(group_id: int, payload: dict):
     group = get_group(group_id)
     if group is None:
-        raise LookupError("missing")
+        raise NotFound("missing")
     payer, amount, description, participants = _check_expense(payload, group["participants"])
     expense_id = insert_expense(group_id, payer, amount, description, participants)
     return JSONResponse(
@@ -49,7 +49,7 @@ def post_expense(group_id: int, payload: dict):
 def read_settlement(group_id: int):
     group = get_group(group_id)
     if group is None:
-        raise LookupError("missing")
+        raise NotFound("missing")
     expenses = list_expenses(group_id)
     return JSONResponse(content={"transfers": settle(expenses, group["participants"])})
 
@@ -59,6 +59,6 @@ def read_settlement(group_id: int):
 def read_summary(group_id: int):
     group = get_group(group_id)
     if group is None:
-        raise LookupError("missing")
+        raise NotFound("missing")
     transfers = settle(list_expenses(group_id), group["participants"])
     return JSONResponse(content={"summary": format_summary(group["name"], transfers)})

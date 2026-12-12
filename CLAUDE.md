@@ -26,10 +26,10 @@ Tests use `TestClient(create_app())` and point `SPLITBILL_DB` at a `tmp_path` fi
 ## Architecture
 
 - `app/main.py` — `create_app()` mounts `routes_groups` and `routes_expenses` routers.
-- `app/routes_*.py` — handlers wrapped in `@swallow` (`app/exceptions.py`), which maps `LookupError` → 404, `ValueError` → 400, anything else → 500. Validation lives in route helpers (`_check_expense`, `_require_group`) built on `app/validation.py` (`clean_name`, `clean_people`). Expense routes also serve `/settlement` and `/summary`.
-- `app/db.py` — raw sqlite3 with parameterized queries; each operation uses the `connection()` context manager (commit, then close). The DB path comes from `config.database_path()` (`SPLITBILL_DB`). Tables: groups, members, expenses, expense_shares, each with a `position` column preserving participant order (order matters for leftover-rupee allocation).
+- `app/routes_*.py` — handlers wrapped in `@swallow` (`app/exceptions.py`), which maps `NotFound` → 404 and `InvalidInput` → 400 (both in `app/exceptions.py`; raise these, not bare `LookupError`/`ValueError`); anything else is logged and returns 500. Validation lives in route helpers (`_check_expense`, `_require_group`) built on `app/validation.py` (`clean_name`, `clean_people`). Expense routes also serve `/settlement` and `/summary`.
+- `app/db.py` — raw sqlite3 with parameterized queries; each operation uses the `connection()` context manager (commit, then close). The DB path comes from `config.database_path()` (`SPLITBILL_DB`, falling back to legacy `DB_PATH`; currency uses `SPLITBILL_CURRENCY`, falling back to `CURRENCY`). Tables: groups, members, expenses, expense_shares, each with a `position` column preserving participant order (order matters for leftover-rupee allocation).
 - `app/settlement_engine.py` — integer-paise math: `split_shares` divides in whole rupees with leftover ₹1 going to earlier names; `settle` greedily matches debtors to creditors and returns amounts as `"NN.00"` strings.
-- `app/currency_utils.py` — `parse_amount` validates amounts (positive, finite, ≤2 decimals) and raises `ValueError`.
+- `app/currency_utils.py` — `parse_amount` returns a `Decimal` (positive, ≤2 decimals, ≤ ₹1,000,000,000) or raises `InvalidInput`.
 - `app/notifications.py` — `format_summary`.
 
 ## Other files
